@@ -10,8 +10,8 @@ export function patchCredentials(project: Project) {
 	// wrapper when called. The wrapped binding is a native Proxy, so its
 	// Function.prototype.toString is the native form, not an arrow source string.
 	injectFunction.getVariableDeclarationOrThrow("binding").setInitializer(`async (payload: any) => {
-		while (typeof (globalThis as any).__pwWebAuthnBinding !== 'function')
+		while (typeof (globalThis as any).__webAuthnBinding !== 'function')
 			await new Promise(resolve => globalThis.setTimeout(resolve, 0));
-		return (globalThis as any).__pwWebAuthnBinding(payload);
+		return (globalThis as any).__webAuthnBinding(payload);
 	}`);
 }

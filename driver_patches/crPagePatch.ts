@@ -42,7 +42,7 @@ export function patchCRPage(project: Project) {
 
 	// Sync request interception and create a unique init script tag.
 	const updateRequestInterceptionStatement = assertDefined(
-		crPageConstructor.getStatements().find(statement => statement.getText() === "this.updateRequestInterception();"),
+		crPageConstructor.getStatements().find(statement => ["this.updateRequestInterception();", "void this.updateRequestInterception();"].includes(statement.getText())),
 	);
 	updateRequestInterceptionStatement.replaceWithText(`
 		this.updateRequestInterception().catch(() => {});
@@ -345,7 +345,7 @@ export function patchCRPage(project: Project) {
 		const toRetain: string[] = [];
 		const toRemove: string[] = [];
 		for (const name of this._exposedBindingNames)
-			(name.startsWith('__pw_') ? toRetain : toRemove).push(name);
+			(name.startsWith('__fn_') ? toRetain : toRemove).push(name);
 		this._exposedBindingNames = toRetain;
 		await Promise.all(toRemove.map(name => this._client.send('Runtime.removeBinding', { name })));
 	`);

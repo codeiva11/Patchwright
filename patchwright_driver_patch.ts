@@ -319,6 +319,13 @@ patches.patchSnapshotterInjected(project);
 // --------------------------------
 patches.patchTracing(project);
 
+// ------------------------------------
+// Library-name leak closure: rename fixed
+// page-visible names (__pwClock, binding
+// globals, mark-target events, ...)
+// ------------------------------------
+patches.patchLibraryNames(project);
+
 // ----------------------
 // protocol/spec/*.yml
 // ----------------------

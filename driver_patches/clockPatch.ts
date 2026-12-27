@@ -27,7 +27,7 @@ export function patchClock(project: Project) {
 		if (this._initScripts.length) {
 			const initScriptSources = JSON.stringify(this._initScripts.map((initScript) => initScript.source));
 			await this._evaluateInFrames(\`(() => {
-				if (globalThis.__pwClock?.controller)
+				if (globalThis.__clockState?.controller)
 					return;
 				for (const source of \${initScriptSources})
 					(0, eval)(source);

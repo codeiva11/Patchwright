@@ -21,6 +21,7 @@ if (fs.existsSync(new URL("../playwright/packages/patchwright-core/index.mjs", i
 
 const pageHtml = `<!doctype html>
 <button id="click">click</button>
+<input id="field">
 <iframe src="/frame"></iframe>
 <script>
   window.clicks = 0;
@@ -139,6 +140,35 @@ async function main() {
     const page = context.pages()[0] ?? (await context.newPage());
     await page.goto(origin);
     await assertUndetected(page, "initial page");
+
+    // libraryNames trap (rebrowser-bot-detector, 2026-12-27): plant getters
+    // and listeners on Playwright's fixed page names, then trigger the same
+    // actions the detector asks for (fill + evaluate). Any lookup, creation
+    // or event under those names is a leak.
+    await evaluateInMainWorld(page, () => {
+      globalThis.__libraryNameHits = [];
+      const lookedUp = ["__pwClock", "__playwright__binding__", "__playwright__binding__controller__"];
+      for (const name of lookedUp) {
+        if (name in window) {
+          globalThis.__libraryNameHits.push(name + ":present");
+          continue;
+        }
+        Object.defineProperty(window, name, {
+          configurable: true,
+          get() { globalThis.__libraryNameHits.push(name + ":get"); },
+          set() { globalThis.__libraryNameHits.push(name + ":set"); },
+        });
+      }
+      for (const name of ["__playwright_mark_target__", "__playwright_unmark_target__", "__playwright_reset_targets__", "__playwright_global_listeners_check__"])
+        window.addEventListener(name, () => globalThis.__libraryNameHits.push(name + ":event"), true);
+    });
+    await page.fill("#field", "probe");
+    await page.evaluate(() => document.getElementById("field"));
+    assert.deepEqual(
+      await evaluateInMainWorld(page, () => globalThis.__libraryNameHits),
+      [],
+      "libraryNames leak: fixed Playwright names were touched in the page",
+    );
 
     await page.locator("#click").click();
     assert.equal(await evaluateInMainWorld(page, () => globalThis.clicks), 1);

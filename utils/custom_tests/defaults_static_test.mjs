@@ -38,4 +38,11 @@ assert.equal((geo.match(/PATCHWRIGHT_GEO_ALIGN !== '0' && !!\(/g) || []).length,
 assert.ok(geo.includes("patchwrightGeoCache"), "geo probe result must be cached per process");
 assert.ok(geo.includes("PATCHWRIGHT_GEO_LOCALE === '1'"), "locale override must stay opt-in (worker consistency)");
 
+const libraryNames = read("driver_patches/libraryNamesPatch.ts");
+for (const name of ["__pwClock", "__playwright__binding__", "__playwright__binding__controller__", "__playwright_mark_target__", "__playwright_reset_targets__", "__playwright_global_listeners_check__"])
+  assert.ok(libraryNames.includes(name), `libraryNamesPatch must rename ${name}`);
+assert.ok(read("patchwright_driver_patch.ts").includes("patchLibraryNames(project)"), "libraryNames patch must run in the pipeline");
+assert.ok(!read("driver_patches/clockPatch.ts").includes("__pwClock"), "clockPatch must use the renamed clock global");
+assert.ok(read("utils/detection_smoke_test.mjs").includes("__libraryNameHits"), "detection smoke test must trap library names");
+
 console.log("defaults_static_test: all assertions passed");

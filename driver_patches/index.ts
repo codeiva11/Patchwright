@@ -25,6 +25,7 @@ export * from "./javascriptPatch.ts";
 export * from "./jsHandleDispatcherPatch.ts";
 export * from "./launchAppPatch.ts";
 export * from "./launchUserAgentPatch.ts";
+export * from "./libraryNamesPatch.ts";
 export * from "./viewportSurfacePatch.ts";
 export * from "./networkDispatchersPatch.ts";
 export * from "./networkPatch.ts";
