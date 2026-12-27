@@ -287,7 +287,8 @@ export function patchCRPage(project: Project) {
 	dialogMethodForReport.insertStatements(0, `
 		if (this._isMainFrame() && !this._page.initializedOrUndefined()) {
 			this._firstNonInitialNavigationCommittedFulfill();
-			await this._crPage._reportAsNew().catch(() => {});
+			if (!event.url.startsWith('javascript:'))
+				await this._crPage._reportAsNew().catch(() => {});
 		}
 	`);
 	const onDialogMethod = frameSessionClass.getMethodOrThrow("_onDialog");
