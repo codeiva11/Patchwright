@@ -287,7 +287,8 @@ export function patchCRPage(project: Project) {
 	dialogMethodForReport.insertStatements(0, `
 		if (this._isMainFrame() && !this._page.initializedOrUndefined()) {
 			this._firstNonInitialNavigationCommittedFulfill();
-			if (event.url === 'about:blank' || event.url === '' || event.url === ':')
+			const targetInfo = await this._client._sendMayFail('Target.getTargetInfo', { targetId: this._targetId });
+			if (!targetInfo?.targetInfo?.url?.startsWith('javascript:'))
 				await this._crPage._reportAsNew().catch(() => {});
 		}
 	`);
