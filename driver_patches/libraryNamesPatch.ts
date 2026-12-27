@@ -23,6 +23,10 @@ const RENAMES: Array<[string, string]> = [
 	["__playwright_reset_targets__", "__resetTargets__"],
 	["__pwClock", "__clockState"],
 	["__pwWebAuthnBinding", "__webAuthnBinding"],
+	["__pwWebAuthnInstalled", "__webAuthnInstalled"],
+	["__pwWebSocketBinding", "__webSocketBinding"],
+	["__pwWebSocketDispatch", "__webSocketDispatch"],
+	["__pwTrustedSynthetic", "__trustedSynthetic"],
 	["__pw_devtools__", "__devtoolsChannel__"],
 	["__pw_recorder", "__recorder"],
 	["__pw_refreshOverlay", "__refreshOverlay"],
@@ -46,6 +50,9 @@ const FILES = [
 	"packages/injected/src/recorder/pollingRecorder.ts",
 	"packages/injected/src/consoleApi.ts",
 	"packages/injected/src/bidiInsertText.ts",
+	"packages/injected/src/webAuthn.ts",
+	"packages/injected/src/webSocketMock.ts",
+	"packages/playwright-core/src/server/dispatchers/webSocketRouteDispatcher.ts",
 	"packages/isomorphic/utilityScriptSerializers.ts",
 ];
 
