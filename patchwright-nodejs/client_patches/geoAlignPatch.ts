@@ -15,10 +15,16 @@ export function patchGeoAlign(project: Project) {
 	// ------- module-level helpers on browserContext.ts (imported by both consumers) -------
 	browserContextSourceFile.addStatements(`
 		// ---------------------------------------------------------------------------
-		// Patchwright: proxy-timezone / geolocation / language auto-alignment.
-		// Enabled with the geoAlign launch option or PATCHWRIGHT_GEO_ALIGN=1. A probe page
-		// fetches a geo-IP endpoint through the browser (and therefore through the proxy),
-		// and the resulting timezone, locale and geolocation are applied to the context.
+		// Patchwright: egress timezone / geolocation auto-alignment, ON by default
+		// whenever a proxy is configured (the egress IP then differs from the host,
+		// so the host timezone would contradict the IP). geoAlign: true or
+		// PATCHWRIGHT_GEO_ALIGN=1 forces it even without a proxy; geoAlign: false
+		// or PATCHWRIGHT_GEO_ALIGN=0 opts out. A probe page fetches a geo-IP
+		// endpoint through the browser (and therefore through the proxy), and the
+		// resulting timezone and geolocation are applied to the context. Locale is
+		// deliberately NOT overridden by default: a context locale override is
+		// per-frame and never reaches Web Workers, which detectors flag as worker
+		// inconsistency. PATCHWRIGHT_GEO_LOCALE=1 opts into locale alignment.
 		// ---------------------------------------------------------------------------
 		const patchwrightCountryLocales: Record<string, string> = {
 			US: 'en-US', GB: 'en-GB', CA: 'en-CA', AU: 'en-AU', NZ: 'en-NZ', IE: 'en-IE',
@@ -39,7 +45,10 @@ export function patchGeoAlign(project: Project) {
 			return typeof country === 'string' ? patchwrightCountryLocales[country.toUpperCase()] : undefined;
 		}
 
+		let patchwrightGeoCache: { timezoneId?: string, locale?: string, geolocation?: { latitude: number, longitude: number, accuracy: number } } | null | undefined;
 		export async function patchwrightFetchProxyGeo(browser: any): Promise<{ timezoneId?: string, locale?: string, geolocation?: { latitude: number, longitude: number, accuracy: number } } | null> {
+			if (patchwrightGeoCache !== undefined)
+				return patchwrightGeoCache;
 			try {
 				const context = BrowserContext.from((await browser._channel.newContext({})).context);
 				const page = await context.newPage();
@@ -69,11 +78,12 @@ export function patchGeoAlign(project: Project) {
 				const geo: { timezoneId?: string, locale?: string, geolocation?: { latitude: number, longitude: number, accuracy: number } } = {};
 				if (timezoneId)
 					geo.timezoneId = timezoneId;
-				if (locale)
+				if (locale && process.env.PATCHWRIGHT_GEO_LOCALE === '1')
 					geo.locale = locale;
 				if (latitude !== undefined && longitude !== undefined)
 					geo.geolocation = { latitude, longitude, accuracy: 30 };
-				return geo.timezoneId || geo.locale || geo.geolocation ? geo : null;
+				patchwrightGeoCache = geo.timezoneId || geo.locale || geo.geolocation ? geo : null;
+				return patchwrightGeoCache;
 			} catch (error) {
 				console.warn(\`Patchwright: proxy geo alignment failed: \${error}\`);
 				return null;
@@ -127,7 +137,7 @@ export function patchGeoAlign(project: Project) {
 	launchMethod.insertStatements(0, `
 		const { geoAlign: launchGeoAlign, ...launchRestOptions } = options as any;
 		options = launchRestOptions;
-		const patchwrightGeoWanted = launchGeoAlign ?? (!!process.env.PATCHWRIGHT_GEO_ALIGN && process.env.PATCHWRIGHT_GEO_ALIGN !== '0');
+		const patchwrightGeoWanted = launchGeoAlign ?? (process.env.PATCHWRIGHT_GEO_ALIGN === '1' || (process.env.PATCHWRIGHT_GEO_ALIGN !== '0' && !!(options as any).proxy));
 		if (patchwrightGeoWanted && !(options as any).timezoneId)
 			console.warn('Patchwright: geoAlign needs context options - with launch() the timezone is applied on the auto-created context via browser.newPage()/newContext().');
 	`);
@@ -137,7 +147,7 @@ export function patchGeoAlign(project: Project) {
 	launchPersistentContextMethod.insertStatements(0, `
 		const { geoAlign: persistentGeoAlign, ...persistentRestOptions } = options as any;
 		options = persistentRestOptions;
-		const patchwrightGeoWanted = persistentGeoAlign ?? (!!process.env.PATCHWRIGHT_GEO_ALIGN && process.env.PATCHWRIGHT_GEO_ALIGN !== '0');
+		const patchwrightGeoWanted = persistentGeoAlign ?? (process.env.PATCHWRIGHT_GEO_ALIGN === '1' || (process.env.PATCHWRIGHT_GEO_ALIGN !== '0' && !!(options as any).proxy));
 	`);
 	{
 		const contextParamsStatement = assertDefined(
@@ -164,7 +174,7 @@ export function patchGeoAlign(project: Project) {
 	innerNewContextMethod.insertStatements(0, `
 		const { geoAlign: innerGeoAlign, ...innerRestOptions } = userOptions as any;
 		userOptions = innerRestOptions;
-		const patchwrightGeoWanted = innerGeoAlign ?? (!!process.env.PATCHWRIGHT_GEO_ALIGN && process.env.PATCHWRIGHT_GEO_ALIGN !== '0');
+		const patchwrightGeoWanted = innerGeoAlign ?? (process.env.PATCHWRIGHT_GEO_ALIGN === '1' || (process.env.PATCHWRIGHT_GEO_ALIGN !== '0' && !!(userOptions as any).proxy));
 	`);
 	{
 		const contextParamsStatement = assertDefined(

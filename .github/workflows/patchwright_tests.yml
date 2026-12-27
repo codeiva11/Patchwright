@@ -95,6 +95,9 @@ jobs:
           cd playwright
           npx playwright install ffmpeg
 
+      - name: Run Defaults Static Test
+        run: node utils/custom_tests/defaults_static_test.mjs
+
       - name: Run Detection Smoke Test
         id: test_detection
         continue-on-error: ${{ github.event_name == 'workflow_call' }}

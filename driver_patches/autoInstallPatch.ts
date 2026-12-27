@@ -80,15 +80,15 @@ export function patchAutoInstall(project: Project) {
 		browserTypeSourceFile,
 		[
 			[
-				"\t\t\tthrow new Error('Patchwright: no official system browser found (Google Chrome, Chromium or Brave). Install one of these browsers, or point PATCHWRIGHT_BINARY at a browser executable.');",
+				"\t\t\tthrow new Error('Patchwright: no system browser found (Google Chrome, Brave, Chromium, Vivaldi or Opera). Install one of these browsers, point PATCHWRIGHT_BINARY at a browser executable, or set PATCHWRIGHT_SYSTEM_BROWSER=0 to use the bundled browser.');",
 				"\t\t\t// Patchwright: the scan found nothing - install one automatically\n" +
-					"\t\t\t// (Chrome -> Chromium -> Brave) so a clean machine works out of the box.\n" +
+					"\t\t\t// (Chrome -> Brave -> Chromium -> Vivaldi -> Opera) so a clean machine works out of the box.\n" +
 					"\t\t\t// Opt out with PATCHWRIGHT_AUTO_INSTALL=0.\n" +
 					"\t\t\tif (process.env.PATCHWRIGHT_AUTO_INSTALL !== '0') {\n" +
 					"\t\t\t\tconst installedCandidate = await patchwrightAutoInstallSystemBrowser();\n" +
 					"\t\t\t\tif (installedCandidate) return installedCandidate;\n" +
 					"\t\t\t}\n" +
-					"\t\t\tthrow new Error('Patchwright: no official system browser found (Google Chrome, Chromium or Brave). Install one of these browsers, or point PATCHWRIGHT_BINARY at a browser executable.');",
+					"\t\t\tthrow new Error('Patchwright: no system browser found (Google Chrome, Brave, Chromium, Vivaldi or Opera). Install one of these browsers, point PATCHWRIGHT_BINARY at a browser executable, or set PATCHWRIGHT_SYSTEM_BROWSER=0 to use the bundled browser.');",
 			],
 		],
 		"server/browserType.ts (auto-install before the no-browser throw)",

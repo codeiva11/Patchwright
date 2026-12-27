@@ -82,14 +82,14 @@ Patchwright targets the checks below. The repository's local smoke tests cover t
 | ✅ | Zero global leaks for `addInitScript` / `exposeFunction` | automatic |
 | ✅ | Closed shadow roots + XPath support | automatic |
 | ✅ | System-browser-first launch, **no bundled Chrome-for-Testing download** | automatic |
-| ✅ | Chrome → Chromium → Brave auto-resolution (+ `~/.patchwright` managed binary) | `PATCHWRIGHT_BINARY` |
+| ✅ | Chrome → Brave → Chromium → Vivaldi → Opera auto-find (install paths, PATH, Windows App Paths registry; + `~/.patchwright` managed binary) | automatic (`PATCHWRIGHT_SYSTEM_BROWSER=0` to opt out) |
 | ✅ | System browser identity alignment (UA token, brands, dynamic full versions, `navigator.brave` deletion) | automatic (`PATCHWRIGHT_SYSTEM_STEALTH=0` to opt out) |
 | ⚪ | Optional flag-level TLS extension alignment; not a binary ClientHello patch | automatic (`PATCHWRIGHT_TLS_ALIGN=0` to opt out) |
 | ✅ | WebRTC IP leak protection with a proxy (native policy without one) | `PATCHWRIGHT_WEBRTC_POLICY` |
 | ✅ | Brave farbling auto-disable (canvas/audio/hardware farbling off) | automatic (`PATCHWRIGHT_BRAVE_FARBLING=0` to opt out) |
 | ✅ | Human-like input (`moveHuman` / `scrollHuman` / `typeHuman`) | API |
-| ✅ | Proxy geo-alignment (timezone / locale / geolocation) | `geoAlign: true` / `PATCHWRIGHT_GEO_ALIGN=1` |
-| ✅ | Fingerprint alignment (hardware, WebGL, canvas, permissions) | `PATCHWRIGHT_FINGERPRINT` / `PATCHWRIGHT_PERMISSIONS` |
+| ✅ | Egress geo-alignment (timezone / geolocation) | automatic with a proxy (`geoAlign: false` / `PATCHWRIGHT_GEO_ALIGN=0` to opt out; locale only with `PATCHWRIGHT_GEO_LOCALE=1`) |
+| ✅ | Fingerprint alignment (real-machine profile by default; hardware, WebGL, canvas, permissions via JSON) | automatic (`PATCHWRIGHT_FINGERPRINT=0` to opt out) |
 | ✅ | **Auto-install a system browser when none is found** (winget/official installers on Windows, brew/dmg on macOS, flatpak/native packages on Linux) | automatic (`PATCHWRIGHT_AUTO_INSTALL=0` to opt out) |
 | ✅ | Neutral temp profiles (`pw_*_profile-`) | automatic |
 | ✅ | Local smoke tests cover the driver and fingerprint paths; live-detector results vary by detector, network and browser build | see Testing |
@@ -115,7 +115,7 @@ Standard Playwright exposes globals such as `window.__pwInitScripts` and `__play
 Allows locating and interacting with elements embedded inside **Closed Shadow Roots** using standard Playwright locators and custom XPath selectors.
 
 ### 6. ✅ System-Browser-First Launch & Patched Binary Auto-Load (no bundled download)
-Patchwright launches pre-installed browsers natively: `channel: 'chrome'`, `'brave'`, `'brave-beta'`, `'vivaldi'`, `'opera'` and `'chromium-system'`. With no explicit target it auto-resolves an official system browser (Google Chrome → Chromium → Brave). **Microsoft Edge is not supported**: `channel: 'msedge*'` is rejected at launch, the msedge registry channels are removed, and an Edge binary passed via `executablePath` keeps its fully native identity (never branded or spoofed) because anti-bot managed-challenge scoring rejects Edge sessions. **The bundled Chrome-for-Testing registry is never used or downloaded** — resolution order: `executablePath` → `PATCHWRIGHT_BINARY` / `PATCHWRIGHT_EXECUTABLE_PATH` → `~/.patchwright/patchwright-chromium` → system browsers; a clean error (no install suggestion) if nothing is found. Temporary profiles use neutral names (`pw_*_profile-`), never `playwright_*_dev_profile-`.
+Patchwright launches pre-installed browsers natively: `channel: 'chrome'`, `'brave'`, `'brave-beta'`, `'vivaldi'`, `'opera'` and `'chromium-system'`. With no explicit target it auto-finds a pre-installed system browser (Google Chrome → Brave → Chromium → Vivaldi → Opera; well-known install paths, PATH lookup, and the Windows App Paths registry), so no bundled browser download is needed. Opt out with `PATCHWRIGHT_SYSTEM_BROWSER=0`. **Microsoft Edge is not supported**: `channel: 'msedge*'` is rejected at launch, the msedge registry channels are removed, and an Edge binary passed via `executablePath` keeps its fully native identity (never branded or spoofed) because anti-bot managed-challenge scoring rejects Edge sessions. **The bundled Chrome-for-Testing registry is never used or downloaded** — resolution order: `executablePath` → `PATCHWRIGHT_BINARY` / `PATCHWRIGHT_EXECUTABLE_PATH` → `~/.patchwright/patchwright-chromium` → system browsers; a clean error (no install suggestion) if nothing is found. Temporary profiles use neutral names (`pw_*_profile-`), never `playwright_*_dev_profile-`.
 
 ### 7. ✅ WebRTC IP Leak Protection
 When a proxy is configured, Patchwright sends `--webrtc-ip-handling-policy=disable_non_proxied_udp` plus `--enforce-webrtc-ip-permission-check`, so WebRTC does not expose a non-proxied interface IP. Without a proxy it leaves native WebRTC behaviour intact, because forcing the policy on a direct connection is itself a fingerprint. Override with `PATCHWRIGHT_WEBRTC_POLICY=<chromium policy value>`.
@@ -135,7 +135,7 @@ await page.keyboard.typeHuman('hello world');   // Gaussian keystroke delays + o
 ```
 
 ### 10. ✅ Proxy → Timezone / Geolocation / Language Auto-Alignment
-Pass `geoAlign: true` (or set `PATCHWRIGHT_GEO_ALIGN=1`) to `chromium.launchPersistentContext` or `browser.newContext()`. A probe page fetches a geo-IP endpoint through the browser (and therefore through the proxy) and the timezone, locale and geolocation are applied to the context automatically. Endpoint is configurable via `PATCHWRIGHT_GEO_ENDPOINT` (default `https://ipinfo.io/json`).
+Egress geo-alignment is on by default whenever a proxy is configured: a probe page fetches a geo-IP endpoint through the browser (and therefore through the proxy, cached per process) and the timezone and geolocation are applied to the context automatically. `geoAlign: true` / `PATCHWRIGHT_GEO_ALIGN=1` forces it without a proxy; `geoAlign: false` / `PATCHWRIGHT_GEO_ALIGN=0` opts out. Locale is not overridden by default (a per-frame locale override never reaches Web Workers); set `PATCHWRIGHT_GEO_LOCALE=1` to align it too. Endpoint is configurable via `PATCHWRIGHT_GEO_ENDPOINT` (default `https://ipinfo.io/json`).
 
 ### 11. ✅ Brave Shields Farbling Auto-Disable (system Brave)
 
@@ -179,8 +179,8 @@ logged as advisory, not exact-matched. Not a binary ClientHello patch, and not a
 against every TLS fingerprinting stack. See [utils/custom_tests/tls_ja4_check.mjs](utils/custom_tests/tls_ja4_check.mjs).
 Opt out with `PATCHWRIGHT_TLS_ALIGN=0`.
 
-### 14. ✅ Opt-in Fingerprint Alignment (`PATCHWRIGHT_FINGERPRINT`)
-Set `PATCHWRIGHT_FINGERPRINT=<json>` to align hardware and rendering fingerprints for every context:
+### 14. ✅ Fingerprint Alignment (`PATCHWRIGHT_FINGERPRINT`)
+On by default with the real machine as the profile (native OS/arch/GPU/cores/memory stay truthful; the notifications permission state is aligned). Set `PATCHWRIGHT_FINGERPRINT=<json>` to merge extra hardware/rendering alignment for every context, or `PATCHWRIGHT_FINGERPRINT=0` to opt out:
 
 ```bash
 export PATCHWRIGHT_FINGERPRINT='{"hardwareConcurrency":16,"deviceMemory":16,"canvasNoise":true,"webglVendor":"Intel","webglRenderer":"Intel Iris OpenGL Engine","permissions":{"granted":["geolocation"]}}'

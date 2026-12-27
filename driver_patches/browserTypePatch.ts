@@ -34,7 +34,9 @@ export function patchBrowserType(project: Project) {
 	const executablePathMethod = browserTypeClass.getMethodOrThrow("executablePath");
 	executablePathMethod.setBodyText(`
 		// Patchwright: resolve an official system browser instead of the bundled
-		// Chrome-for-Testing registry binary.
+		// Chrome-for-Testing registry binary. Opt out with PATCHWRIGHT_SYSTEM_BROWSER=0.
+		if (process.env.PATCHWRIGHT_SYSTEM_BROWSER === '0')
+			return '';
 		for (const candidate of patchwrightSystemBrowserCandidates()) {
 			if (fs.existsSync(candidate))
 				return candidate;
@@ -63,18 +65,21 @@ export function patchBrowserType(project: Project) {
 			// registry, which locates the system-installed browser (no download involved).
 			if (options.channel && options.channel !== 'chromium')
 				return undefined;
-			// Patchwright: never fall back to the bundled Chrome-for-Testing registry.
-			// Resolve an official system browser in native-identity-safe order
-			// (Google Chrome -> Chromium -> Brave) across Windows / Linux / macOS;
-			// the scanned paths match whatever architecture (x64 / x86 / arm64)
-			// is installed on this machine. Brave is deliberately last: its native
-			// farbling and navigator.brave artifact cannot be made to look like
-			// Google Chrome without a contradiction.
+			// Patchwright: auto-find a pre-installed system browser so no bundled
+			// browser download is needed. Order: Google Chrome -> Brave -> Chromium
+			// -> Vivaldi -> Opera, across Windows / Linux / macOS (well-known install
+			// paths, PATH lookup, and the Windows App Paths registry). The scanned
+			// paths match whatever architecture (x64 / x86 / arm64) is installed.
+			// Opt out with PATCHWRIGHT_SYSTEM_BROWSER=0 to use the bundled registry
+			// browser instead; only when no system browser exists does the bundled
+			// download path (auto-install) apply.
+			if (process.env.PATCHWRIGHT_SYSTEM_BROWSER === '0')
+				return undefined;
 			for (const candidate of patchwrightSystemBrowserCandidates()) {
 				if (await existsAsync(candidate))
 					return candidate;
 			}
-			throw new Error('Patchwright: no official system browser found (Google Chrome, Chromium or Brave). Install one of these browsers, or point PATCHWRIGHT_BINARY at a browser executable.');
+			throw new Error('Patchwright: no system browser found (Google Chrome, Brave, Chromium, Vivaldi or Opera). Install one of these browsers, point PATCHWRIGHT_BINARY at a browser executable, or set PATCHWRIGHT_SYSTEM_BROWSER=0 to use the bundled browser.');
 		}
 		return undefined;
 	`);
@@ -154,8 +159,10 @@ export function patchBrowserType(project: Project) {
 			return path.join(os.homedir(), '.patchwright', binaryName);
 		}
 
-		// Patchwright: official system browser candidates in priority order
-		// (Chrome -> Chromium -> Brave) for Windows, Linux and macOS. Microsoft Edge is
+		// Patchwright: system browser candidates in priority order
+		// (Chrome -> Brave -> Chromium -> Vivaldi -> Opera) for Windows, Linux and
+		// macOS: well-known install paths first, then a PATH lookup (which/where
+		// equivalent), then the Windows App Paths registry. Microsoft Edge is
 		// excluded and explicitly rejected: Cloudflare's managed-challenge scoring
 		// rejects Edge sessions (headless or not), making WAF tests unpassable.
 		// channel: 'msedge*' throws a clear error; an Edge binary passed via
@@ -164,34 +171,72 @@ export function patchBrowserType(project: Project) {
 		// (x64, x86 or arm64) is the one that gets launched.
 		function patchwrightSystemBrowserCandidates(): string[] {
 			const candidates: string[] = [];
+			const home = os.homedir();
 			if (process.platform === 'win32') {
-				const pf = process.env['ProgramFiles'] || 'C:\\\\Program Files';
-				const pf86 = process.env['ProgramFiles(x86)'] || 'C:\\\\Program Files (x86)';
-				const lad = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+				const pf = process.env['ProgramFiles'] || 'C:\\Program Files';
+				const pf86 = process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)';
+				const lad = process.env.LOCALAPPDATA || path.join(home, 'AppData', 'Local');
 				candidates.push(
 					path.join(pf, 'Google', 'Chrome', 'Application', 'chrome.exe'),
 					path.join(pf86, 'Google', 'Chrome', 'Application', 'chrome.exe'),
 					path.join(lad, 'Google', 'Chrome', 'Application', 'chrome.exe'),
-					path.join(pf, 'Chromium', 'Application', 'chrome.exe'),
-					path.join(lad, 'Chromium', 'Application', 'chrome.exe'),
 					path.join(pf, 'BraveSoftware', 'Brave-Browser', 'Application', 'brave.exe'),
 					path.join(pf86, 'BraveSoftware', 'Brave-Browser', 'Application', 'brave.exe'),
 					path.join(lad, 'BraveSoftware', 'Brave-Browser', 'Application', 'brave.exe'),
+					path.join(pf, 'Chromium', 'Application', 'chrome.exe'),
+					path.join(lad, 'Chromium', 'Application', 'chrome.exe'),
+					path.join(pf, 'Vivaldi', 'Application', 'vivaldi.exe'),
+					path.join(lad, 'Vivaldi', 'Application', 'vivaldi.exe'),
+					path.join(lad, 'Programs', 'Opera', 'opera.exe'),
+					path.join(pf, 'Opera', 'opera.exe'),
 				);
+				// Windows App Paths registry: catches non-default install locations.
+				try {
+					const { execFileSync } = require('child_process');
+					for (const exe of ['chrome.exe', 'brave.exe', 'vivaldi.exe', 'opera.exe']) {
+						for (const hive of ['HKLM', 'HKCU']) {
+							try {
+								const out = execFileSync('reg', ['query', hive + '\\\\SOFTWARE\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\App Paths\\\\' + exe, '/ve'], { encoding: 'utf8', timeout: 3000, windowsHide: true });
+								const match = out.match(/REG_SZ\\s+(.+\\.exe)/i);
+								if (match)
+									candidates.push(match[1].trim().replace(/^"|"$/g, ''));
+							} catch { }
+						}
+					}
+				} catch { }
 			} else if (process.platform === 'darwin') {
 				candidates.push(
 					'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-					'/Applications/Chromium.app/Contents/MacOS/Chromium',
+					path.join(home, 'Applications/Google Chrome.app/Contents/MacOS/Google Chrome'),
 					'/Applications/Brave Browser.app/Contents/MacOS/Brave Browser',
+					path.join(home, 'Applications/Brave Browser.app/Contents/MacOS/Brave Browser'),
+					'/Applications/Chromium.app/Contents/MacOS/Chromium',
+					path.join(home, 'Applications/Chromium.app/Contents/MacOS/Chromium'),
+					'/Applications/Vivaldi.app/Contents/MacOS/Vivaldi',
+					path.join(home, 'Applications/Vivaldi.app/Contents/MacOS/Vivaldi'),
+					'/Applications/Opera.app/Contents/MacOS/Opera',
+					path.join(home, 'Applications/Opera.app/Contents/MacOS/Opera'),
 				);
 			} else {
 				candidates.push(
 					'/usr/bin/google-chrome-stable', '/usr/bin/google-chrome', '/opt/google/chrome/chrome',
+					'/usr/bin/brave-browser', '/usr/bin/brave', '/opt/brave.com/brave/brave-browser', '/opt/brave.com/brave/brave', '/snap/bin/brave',
 					'/usr/bin/chromium-browser', '/usr/bin/chromium', '/usr/bin/chrome', '/snap/bin/chromium',
-					'/usr/bin/brave-browser', '/usr/bin/brave', '/opt/brave.com/brave/brave',
+					'/usr/bin/vivaldi-stable', '/usr/bin/vivaldi', '/opt/vivaldi/vivaldi',
+					'/usr/bin/opera', '/opt/opera/opera', '/snap/bin/opera',
 				);
 			}
-			return candidates;
+			// PATH lookup (which/where equivalent) for non-standard installs.
+			const pathNames = process.platform === 'win32'
+				? ['chrome.exe', 'brave.exe', 'chromium.exe', 'vivaldi.exe', 'opera.exe']
+				: ['google-chrome-stable', 'google-chrome', 'brave-browser', 'brave', 'chromium-browser', 'chromium', 'vivaldi-stable', 'vivaldi', 'opera'];
+			for (const dir of (process.env.PATH || '').split(path.delimiter)) {
+				if (!dir)
+					continue;
+				for (const name of pathNames)
+					candidates.push(path.join(dir, name));
+			}
+			return [...new Set(candidates)];
 		}
 
 		// Patchwright: verify a downloaded macOS app bundle before copying it.

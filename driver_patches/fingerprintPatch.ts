@@ -10,7 +10,7 @@ export function patchFingerprint(project: Project) {
 
 	// -- module-level helper that builds the fingerprint init script --
 	browserContextSourceFile.addStatements(`
-		// Patchwright: opt-in fingerprint alignment, driven by PATCHWRIGHT_FINGERPRINT=<json>.
+		// Patchwright: fingerprint alignment, on by default; PATCHWRIGHT_FINGERPRINT=<json> merges fields, =0 opts out.
 		// Supported fields: hardwareConcurrency, deviceMemory, platform, userAgent,
 		// webglVendor, webglRenderer, canvasNoise, permissions { granted, denied, delay }.
 		function patchwrightFingerprintScript(cfg: any): string {
@@ -176,10 +176,18 @@ export function patchFingerprint(project: Project) {
 	initializeBlock.insertStatements(
 		initializeBlock.getStatements().indexOf(permissionsIfStatement),
 		`
-		// Patchwright: opt-in fingerprint alignment (PATCHWRIGHT_FINGERPRINT=<json>).
-		if (process.env.PATCHWRIGHT_FINGERPRINT) {
+		// Patchwright: fingerprint alignment is ON by default. The default profile
+		// is the real machine itself (native OS/arch/GPU/cores/memory are already
+		// truthful, so nothing is spoofed); the only default alignment is the
+		// notifications permission state, which automation contexts otherwise
+		// report inconsistently. PATCHWRIGHT_FINGERPRINT=<json> merges extra
+		// alignment fields; PATCHWRIGHT_FINGERPRINT=0 opts out entirely.
+		if (process.env.PATCHWRIGHT_FINGERPRINT !== '0') {
 			try {
-				await this.addInitScript(nullProgress, patchwrightFingerprintScript(JSON.parse(process.env.PATCHWRIGHT_FINGERPRINT)));
+				const patchwrightFingerprintCfg = { permissions: { alignNotifications: true } };
+				if (process.env.PATCHWRIGHT_FINGERPRINT)
+					Object.assign(patchwrightFingerprintCfg, JSON.parse(process.env.PATCHWRIGHT_FINGERPRINT));
+				await this.addInitScript(nullProgress, patchwrightFingerprintScript(patchwrightFingerprintCfg));
 			} catch (error) {
 				console.warn(\`Patchwright: invalid PATCHWRIGHT_FINGERPRINT: \${error}\`);
 			}
