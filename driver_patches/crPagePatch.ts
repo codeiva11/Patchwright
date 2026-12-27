@@ -290,7 +290,11 @@ export function patchCRPage(project: Project) {
 	const missingDialogFrameStatement = assertDefined(
 		onDialogMethod
 			.getStatements()
-			.find(statement => statement.getText().includes("!this._page.frameManager.frame(this._targetId)")),
+			.find(statement =>
+				statement.getText().includes("!this._page.frameManager.frame(this._targetId)") ||
+				statement.getText().includes("!this._localRoot()"),
+			),
+		"_onDialog missing-frame guard",
 	);
 	missingDialogFrameStatement.replaceWithText(
 		missingDialogFrameStatement
@@ -298,7 +302,8 @@ export function patchCRPage(project: Project) {
 			.replace(
 				"!this._page.frameManager.frame(this._targetId)",
 				"!this._page.frameManager.frame(this._targetId) && !this._isMainFrame()",
-			),
+			)
+			.replace("!this._localRoot()", "!this._localRoot() && !this._isMainFrame()"),
 	);
 
 	// -- _initBinding Method --
