@@ -859,10 +859,10 @@ export function patchFrames(project: Project) {
 		};
 		if (typeof (taskData as any)?.expression === "string") {
 			const promise = this.retryWithProgressAndBackoff(progress, async (progress, continuePolling) => {
-				const resolved = await progress.race(this.selectors.callOnSelector({ ...target, mainWorld: options.mainWorld, markTargets: "first" }, ({ injected, elements }, { callbackText, taskData }) => {
+				const resolved = await progress.race(this.selectors.callOnSelector({ ...target, mainWorld: options.mainWorld, markTargets: "first" }, async ({ injected, elements }, { callbackText, taskData }) => {
 					const callback = injected.eval(callbackText) as ElementCallback<T, R>;
 					const element = elements[0];
-					const value = callback(injected, element, taskData);
+					const value = await callback(injected, element, taskData);
 					if (!value)
 						return { success: false };
 					const log = "  locator resolved to " + injected.previewNode(element);
@@ -907,7 +907,7 @@ export function patchFrames(project: Project) {
 				const resolved = await progress.race(this.selectors.resolveInjectedForSelector({ ...target, mainWorld: options.mainWorld }));
 				if (!resolved)
 					return continuePolling;
-				const { log, success, value } = await progress.race(resolved.injected.evaluate((injected, { info, callbackText, taskData, callId, root }) => {
+				const { log, success, value } = await progress.race(resolved.injected.evaluate(async (injected, { info, callbackText, taskData, callId, root }) => {
 					const callback = injected.eval(callbackText);
 					const element = injected.querySelector(info.parsed, root || document, info.strict);
 					if (!element)
@@ -915,7 +915,7 @@ export function patchFrames(project: Project) {
 					const log = "  locator resolved to " + injected.previewNode(element);
 					if (callId)
 						injected.markTargetElements(new Set([element]), callId);
-					return { log, success: true, value: callback(injected, element, taskData) };
+					return { log, success: true, value: await callback(injected, element, taskData) };
 				}, { info: resolved.info, callbackText, taskData, callId: progress.metadata.id, root: resolved.frame === this ? scope : undefined }));
 				if (log)
 					progress.log(log);
@@ -953,7 +953,7 @@ export function patchFrames(project: Project) {
 				const resolved = await progress.race(this.selectors.resolveInjectedForSelector({ ...target, mainWorld: options.mainWorld }));
 				if (!resolved)
 					return continuePolling;
-				const { log, success, value } = await progress.race(resolved.injected.evaluate((injected, { info, callbackText, taskData, callId, root }) => {
+				const { log, success, value } = await progress.race(resolved.injected.evaluate(async (injected, { info, callbackText, taskData, callId, root }) => {
 					const callback = injected.eval(callbackText);
 					const element = injected.querySelector(info.parsed, root || document, info.strict);
 					if (!element)
@@ -961,7 +961,7 @@ export function patchFrames(project: Project) {
 					const log = "  locator resolved to " + injected.previewNode(element);
 					if (callId)
 						injected.markTargetElements(new Set([element]), callId);
-					return { log, success: true, value: callback(injected, element, taskData) };
+					return { log, success: true, value: await callback(injected, element, taskData) };
 				}, { info: resolved.info, callbackText, taskData, callId: progress.metadata.id, root: resolved.frame === this ? scope : undefined }));
 				if (log)
 					progress.log(log);
