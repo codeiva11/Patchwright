@@ -1,4 +1,5 @@
-import type { Project } from "ts-morph";
+import { type Project, SyntaxKind } from "ts-morph";
+import { assertDefined } from "./utils.ts";
 
 // ----------------------------
 // server/chromium/crBrowser.ts
@@ -6,6 +7,15 @@ import type { Project } from "ts-morph";
 export function patchCRBrowser(project: Project) {
 	// Add source file to the project
 	const crBrowserSourceFile = project.addSourceFileAtPath("packages/playwright-core/src/server/chromium/crBrowser.ts");
+
+	const crBrowserClass = crBrowserSourceFile.getClassOrThrow("CRBrowser");
+	const attachMethod = crBrowserClass.getMethodOrThrow("_onAttachedToTarget");
+	const crPageDecl = assertDefined(
+		attachMethod.getDescendantsOfKind(SyntaxKind.VariableDeclaration).find(d => d.getName() === "crPage"),
+		"crPage declaration in _onAttachedToTarget",
+	);
+	const crPageStatement = crPageDecl.getVariableStatementOrThrow();
+	(crPageStatement.getParentOrThrow() as any).insertStatements(crPageStatement.getChildIndex() + 1, "crPage._initialTargetUrl = targetInfo.url;");
 
 	// ------- CRDevTools Class -------
 	const crBrowserContextClass = crBrowserSourceFile.getClassOrThrow("CRBrowserContext");

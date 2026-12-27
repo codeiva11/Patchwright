@@ -15,6 +15,7 @@ export function patchCRPage(project: Project) {
 
 	// ------- CRPage Class -------
 	const crPageClass = crPageSourceFile.getClassOrThrow("CRPage");
+	crPageClass.addProperty({ name: "_initialTargetUrl", type: "string", initializer: "''" });
 	crPageClass.addProperty({ name: "_consoleEnabled", type: "boolean", initializer: "false" });
 	crPageClass.addProperty({
 		name: "_reportAsNewPromise",
@@ -287,8 +288,7 @@ export function patchCRPage(project: Project) {
 	dialogMethodForReport.insertStatements(0, `
 		if (this._isMainFrame() && !this._page.initializedOrUndefined()) {
 			this._firstNonInitialNavigationCommittedFulfill();
-			const targetInfo = await this._client._sendMayFail('Target.getTargetInfo', { targetId: this._targetId });
-			if (!targetInfo?.targetInfo?.url?.startsWith('javascript:'))
+			if (!this._crPage._initialTargetUrl.startsWith('javascript:'))
 				await this._crPage._reportAsNew().catch(() => {});
 		}
 	`);
