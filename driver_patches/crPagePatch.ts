@@ -282,9 +282,13 @@ export function patchCRPage(project: Project) {
 	`);
 
 	// A dialog can block the first navigation from committing, so allow the initialized page to be reported and handled.
-	frameSessionClass.getMethodOrThrow("_onDialog").insertStatements(0, `
-		if (this._isMainFrame() && !this._page.initializedOrUndefined())
+	const dialogMethodForReport = frameSessionClass.getMethodOrThrow("_onDialog");
+	dialogMethodForReport.setIsAsync(true);
+	dialogMethodForReport.insertStatements(0, `
+		if (this._isMainFrame() && !this._page.initializedOrUndefined()) {
 			this._firstNonInitialNavigationCommittedFulfill();
+			await this._crPage._reportAsNew().catch(() => {});
+		}
 	`);
 	const onDialogMethod = frameSessionClass.getMethodOrThrow("_onDialog");
 	const missingDialogFrameStatement = assertDefined(

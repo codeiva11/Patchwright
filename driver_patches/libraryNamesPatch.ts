@@ -42,6 +42,7 @@ const FILES = [
 	"packages/playwright-core/src/server/credentials.ts",
 	"packages/playwright-core/src/server/chromium/crDevTools.ts",
 	"packages/playwright-core/src/server/chromium/crPage.ts",
+	"packages/playwright-core/src/server/recorder.ts",
 	"packages/playwright-core/src/server/trace/recorder/snapshotterInjected.ts",
 	"packages/playwright-core/src/server/trace/recorder/snapshotter.ts",
 	"packages/playwright-core/src/client/clientHelper.ts",
