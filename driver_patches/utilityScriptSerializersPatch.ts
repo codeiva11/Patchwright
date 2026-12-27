@@ -134,8 +134,10 @@ export function patchUtilityScriptSerializers(project: Project) {
 			"return (...args: any[]) => (globalThis as any)[kBindingsControllerProperty].callBinding(name, ...args);",
 			"return () => { throw new Error('Function values are not supported in binding payloads'); };",
 		);
+	// source() must be self-contained: pageBinding embeds source.toString().
 	const oldUtilityScriptSerializerSourceContent =
-		serializerBody + "\n\nexport function source() { return { parseEvaluationResultValue, serializeAsCallArgument }; }\n";
+		"export type SerializedValue = any;\nexport function source() {\n" + serializerBody +
+		"\nreturn { parseEvaluationResultValue, serializeAsCallArgument };\n}\n";
 	project.createSourceFile(
 		"packages/playwright-core/src/utils/isomorphic/oldUtilityScriptSerializers.ts",
 		oldUtilityScriptSerializerSourceContent,
