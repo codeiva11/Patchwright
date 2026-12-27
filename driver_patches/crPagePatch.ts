@@ -162,7 +162,8 @@ export function patchCRPage(project: Project) {
 				if (!initializingDialogs)
 					return;
 				initializingDialogOpened = true;
-				this._firstNonInitialNavigationCommittedFulfill();
+				console.log('PW_DIALOG_DEBUG', JSON.stringify({event, mainUrl: this._page.mainFrame().url(), frameUrl: (this._page.mainFrame() as any)._url, pending: this._page.mainFrame().pendingDocument()?.request?.url(), initial: this._crPage._initialTargetUrl, targetId: this._targetId, frameId: this._page.mainFrame()._id}));
+			this._firstNonInitialNavigationCommittedFulfill();
 				this._page.frameManager.createDummyMainFrameIfNeeded();
 				this._crPage._reportAsNew().then(() => this._onDialog(event));
 			}));
@@ -287,6 +288,7 @@ export function patchCRPage(project: Project) {
 	dialogMethodForReport.setIsAsync(true);
 	dialogMethodForReport.insertStatements(0, `
 		if (this._isMainFrame() && !this._page.initializedOrUndefined()) {
+			console.log('PW_DIALOG_DEBUG', JSON.stringify({event, mainUrl: this._page.mainFrame().url(), frameUrl: (this._page.mainFrame() as any)._url, pending: this._page.mainFrame().pendingDocument()?.request?.url(), initial: this._crPage._initialTargetUrl, targetId: this._targetId, frameId: this._page.mainFrame()._id}));
 			this._firstNonInitialNavigationCommittedFulfill();
 			if (![event.url, this._page.mainFrame().url(), (this._page.mainFrame() as any)._url, this._page.mainFrame().pendingDocument()?.request?.url()].some(u => u?.startsWith('javascript:')))
 				await this._crPage._reportAsNew().catch(() => {});
